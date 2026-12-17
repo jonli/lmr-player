@@ -292,6 +292,7 @@ const CHOICES = [
   { v: "approve_always", label: "✓ Approve + always this channel", reject: false, rule: "approve", channel: true },
   { v: "bad",            label: "✕ Reject: bad clip",           reject: true, reason: "Bad clip" },
   { v: "wrong",          label: "✕ Reject: fan clip",           reject: true, reason: "Fan clip" },
+  { v: "commentary",     label: "✕ Reject: commentary coverage", reject: true, reason: "Commentary coverage" },
   { v: "reject_always",  label: "✕ Reject + always this channel", reject: true, reason: "Channel rejected", rule: "reject", channel: true },
   { v: "skip",           label: "… Skip for now (stays in review)", reject: false, skip: true },
 ];
@@ -887,7 +888,7 @@ async function loadCheck(){
 function ckActions(m){
   if (!m.clip) return "<span></span>";
   return `<div class="ckact"><a class="small primary" href="${esc(ckWatch(m.clip))}" target="_blank" rel="noopener">Watch</a>
-    ${m.clip.dbid ? `<select data-takeoff="${m.clip.dbid}" aria-label="Take off this clip"><option value="">Take off…</option><option>Bad clip</option><option>Fan clip</option></select>` : ""}</div>`;
+    ${m.clip.dbid ? `<select data-takeoff="${m.clip.dbid}" aria-label="Take off this clip"><option value="">Take off…</option><option>Bad clip</option><option>Fan clip</option><option>Commentary coverage</option></select>` : ""}</div>`;
 }
 function ckFlagHtml(fl){ return fl.map(([l, t]) => `<span class="flag ${l}">${esc(t)}</span>`).join(""); }
 function ckSentChip(mid){
