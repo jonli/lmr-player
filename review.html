@@ -142,6 +142,7 @@
   .small{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:10px;padding:9px 14px;font:600 13px Inter,sans-serif;cursor:pointer}
   .small.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
   .small.danger{color:var(--red);border-color:var(--red-line)}
+  .sth{font-size:18px;margin:26px 0 10px}
   /* Clip Check tab: what fans will see for upcoming games */
   .brand{display:inline-flex;align-items:center;color:var(--text);padding-right:12px;margin-right:2px;border-right:1px solid var(--line)}
   .brand .logo{height:24px;width:auto;display:block}
@@ -703,18 +704,21 @@ function hBars(title, sub, items){
 function renderStats(j){
   const t = j.totals || {}, daily = j.daily || [];
   const today = daily[daily.length - 1] || {};
-  const kpi = (n, l) => `<div class="kpi"><b>${fmtN(n)}</b><span>${l}</span></div>`;
-  const promptRate = t.prompt_shown ? Math.round(t.prompt_yes / t.prompt_shown * 100) + "%" : "–";
+  const x = j.extra || {}, g = x.engagement || {};
   const depth = (j.depth || []).map(d => ({ name: d.card >= 10 ? "Card 10+" : "Card " + d.card, n: d.views }));
   const offers = (j.offers || []).filter(o => o.taps || o.all_time || o.active);
   $("#stBody").innerHTML = `
     <div class="kpis">
       ${j.hours ? "" : kpi(today.fans, "Fans today")}${kpi(t.fans_this_week, "Fans in the last 7 days")}${kpi(t.fans_this_month, "Fans in the last 30 days")}
       ${kpi(t.new, "New installs opened")}${kpi(t.opens, "App opens")}${kpi(t.cards, "Match cards viewed")}
-      ${kpi(t.caught_up, "Reached “all caught up”")}${kpi(t.taps, "Ad taps")}
+      ${kpi(t.caught_up, "Reached the end of the feed")}${kpi(t.taps, "Ad taps")}
       ${kpi(t.reminder_on, "Reminders turned on")}${kpi(t.reminder_off, "Reminders turned off")}
-      <div class="kpi"><b>${promptRate}</b><span>Said yes to the reminder prompt (${fmtN(t.prompt_yes)} of ${fmtN(t.prompt_shown)})</span></div>
+      ${x.engagement ? `${kpi(g.team_picked, "Teams picked by new fans")}
+      ${ratio(g.opens, g.fan_days, "App opens per fan a day")}${ratio(g.cards, g.opens, "Match cards viewed per open")}
+      ${rate(g.reminder_yes, g.reminder_asked, "Said yes to the reminder prompt")}${rate(g.review_yes, g.review_asked, "Tapped Leave a Review on the pop-up")}` : ""}
     </div>
+    ${x.share ? shareSection(x, j.hours) : ""}
+    <h2 class="sth">App</h2>
     <div class="stgrid">
       ${j.hours ? `<p class="sub">Day charts are hidden for the last hour and 24 hours. The counts above cover that window.</p>` : `
       ${barChart(daily, "fans", "Fans per day")}
@@ -727,6 +731,58 @@ function renderStats(j){
         ${offers.length ? `<table class="sttable"><tr><th>Offer</th><th>Place</th><th class="n">Taps</th><th class="n">All time</th></tr>
         ${offers.map(o => `<tr><td>${esc(o.title)}${o.active ? "" : " <span class='empty'>(off)</span>"}</td><td>${esc(o.slot.replace(/_/g, " "))}</td><td class="n">${fmtN(o.taps)}</td><td class="n">${fmtN(o.all_time)}</td></tr>`).join("")}</table>`
         : `<p class="empty">Nothing yet.</p>`}</div>
+      ${x.hours ? hourChart(x.hours) : ""}
+    </div>
+    ${x.failures ? clipSection(x) : ""}`;
+}
+
+const kpi = (n, l) => `<div class="kpi"><b>${fmtN(n)}</b><span>${l}</span></div>`;
+const ratio = (a, b, l) => `<div class="kpi"><b>${b ? (a / b).toFixed(1) : "–"}</b><span>${l}</span></div>`;
+const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
+const rate = (a, b, l) => `<div class="kpi"><b>${pct(a, b)}</b><span>${l} (${fmtN(a)} of ${fmtN(b)})</span></div>`;
+const APP_NAMES = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", x: "X", more: "More (phone's share list)", settings: "Settings › Share LMR", unknown: "Unknown" };
+const STAT_NAMES = ["", "Goals tally", "Unbeaten run", "Wins", "Clean sheets", "Biggest win", "Home form", "Penalties", "Anniversary", "Last match"];
+function stTable(title, sub, head, rows){
+  return `<div class="stcard"><h3>${title}</h3><p class="sub">${sub}</p>${rows.length
+    ? `<div class="ckwrap"><table class="sttable"><tr>${head.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr>${rows.map(r =>
+        `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`
+    : `<p class="empty">Nothing yet.</p>`}</div>`;
+}
+function shareSection(x, hours){
+  const s = x.share;
+  return `<h2 class="sth">Sharing</h2>
+    <p class="help">A <b>share tap</b> is a fan tapping a share button; we can't tell whether they then posted it. A <b>link tap</b> is someone tapping the shared link, and can include your own tests.</p>
+    <div class="kpis">
+      ${kpi(s.taps, "Share taps")}${kpi(s.card_taps, "From the Last 5 card")}${kpi(s.settings_taps, "From Settings")}
+      ${ratio(s.card_taps * 100, s.card_views, "Share taps for every 100 views of the Last 5 card")}
+      ${kpi(s.link_opens, "Link taps")}${kpi(s.installs, "Installs from a share")}${kpi(s.match_opened, "Shared match opened in the app")}
+    </div>
+    <div class="stgrid">
+      ${hours ? "" : barChart(x.share_daily || [], "shares", "Share taps per day")}
+      ${stTable("Where fans share", "By app", ["App", "Share taps", "Link taps", "Installs"],
+        (x.share_apps || []).map(a => [esc(APP_NAMES[a.app] || a.app), fmtN(a.taps), fmtN(a.link_opens), fmtN(a.installs)]))}
+      ${stTable("Which stats get shared", "The stat on the Last 5 card. A fan can tap share more than once", ["Stat", "Seen", "Share taps", "Taps per view"],
+        (x.share_stats || []).map(a => [STAT_NAMES[a.line] || "Stat " + a.line, fmtN(a.shown), fmtN(a.shared), a.shown ? (a.shared / a.shown).toFixed(1) : "–"]))}
+      ${hBars("Teams whose fans share", "Share taps on the Last 5 card, by the team being viewed", x.share_teams || [])}
+    </div>`;
+}
+function hourChart(rows){
+  const max = Math.max(1, ...rows.map(r => r.n));
+  return `<div class="stcard"><h3>When fans open the app</h3><p class="sub">App opens by hour of the day, UK time</p>
+    <div class="bars">${rows.map(r => `<i style="height:${r.n / max * 100}%" title="${r.hour}:00: ${fmtN(r.n)}"></i>`).join("")}</div>
+    <div class="axis"><span>00:00</span><span>12:00</span><span>23:00</span></div></div>`;
+}
+function clipSection(x){
+  const f = x.failures, l = x.library;
+  return `<h2 class="sth">Clips</h2>
+    <div class="kpis">
+      ${kpi(l.live, "Clips live now")}${kpi(l.added, "Clips added in this period")}
+      ${kpi(f.total, "Times a clip didn't play")}${kpi(f.caught_early, "Problems caught before a fan reached the clip")}
+    </div>
+    <div class="stgrid">
+      ${hBars("Where clips didn't play", "By the fan's country code", (f.countries || []).map(c => ({ name: c.country, n: c.n })))}
+      ${stTable("Clips that failed most", "Worth replacing or finding a backup", ["Clip", "Countries", "Times"],
+        (f.clips || []).map(c => [esc(c.title), esc(c.countries), fmtN(c.n)]))}
     </div>`;
 }
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
