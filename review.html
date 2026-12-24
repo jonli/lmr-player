@@ -52,6 +52,9 @@
   .sttable th{color:var(--muted);font-weight:500}
   .sttable td.n,.sttable th.n{text-align:right;font-variant-numeric:tabular-nums}
   .empty{color:var(--muted);font-size:13px}
+  .stoff{color:var(--muted);white-space:nowrap}
+  .sttable td{vertical-align:top}
+  .sttable td.n,.sttable th.n{white-space:nowrap;padding-left:10px}
   kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font:600 12px Inter,sans-serif;color:var(--text)}
   .status{color:var(--muted);font-size:14px;margin:0 0 12px;min-height:18px}
   .err{color:var(--amber)}
@@ -729,7 +732,7 @@ function renderStats(j){
       ${hBars("How far fans swipe", "Views of each match card (1 = the latest meeting). A big drop shows where fans stop", depth)}
       <div class="stcard"><h3>Ad taps by offer</h3><p class="sub">In this period, and all time</p>
         ${offers.length ? `<table class="sttable"><tr><th>Offer</th><th>Place</th><th class="n">Taps</th><th class="n">All time</th></tr>
-        ${offers.map(o => `<tr><td>${esc(o.title)}${o.active ? "" : " <span class='empty'>(off)</span>"}</td><td>${esc(o.slot.replace(/_/g, " "))}</td><td class="n">${fmtN(o.taps)}</td><td class="n">${fmtN(o.all_time)}</td></tr>`).join("")}</table>`
+        ${offers.map(o => `<tr><td>${esc(o.title)}${o.active ? "" : " <span class='stoff'>(off)</span>"}</td><td>${esc(o.slot.replace(/_/g, " "))}</td><td class="n">${fmtN(o.taps)}</td><td class="n">${fmtN(o.all_time)}</td></tr>`).join("")}</table>`
         : `<p class="empty">Nothing yet.</p>`}</div>
       ${x.hours ? hourChart(x.hours) : ""}
     </div>
@@ -744,8 +747,8 @@ const APP_NAMES = { whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Fac
 const STAT_NAMES = ["", "Goals tally", "Unbeaten run", "Wins", "Clean sheets", "Biggest win", "Home form", "Penalties", "Anniversary", "Last match"];
 function stTable(title, sub, head, rows){
   return `<div class="stcard"><h3>${title}</h3><p class="sub">${sub}</p>${rows.length
-    ? `<div class="ckwrap"><table class="sttable"><tr>${head.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr>${rows.map(r =>
-        `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`
+    ? `<table class="sttable"><tr>${head.map((h, i) => `<th${i ? ' class="n"' : ""}>${h}</th>`).join("")}</tr>${rows.map(r =>
+        `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</table>`
     : `<p class="empty">Nothing yet.</p>`}</div>`;
 }
 function shareSection(x, hours){
@@ -759,6 +762,8 @@ function shareSection(x, hours){
     </div>
     <div class="stgrid">
       ${hours ? "" : barChart(x.share_daily || [], "shares", "Share taps per day")}
+      ${stTable("Matches shared", "Share taps on the Last 5 card, by match", ["Match", "Share taps", "Link taps", "Installs"],
+        (x.share_matches || []).map(m => [`${esc(m.match)}<br><span class="stoff">${shortDay(m.kickoff)}</span>`, fmtN(m.taps), fmtN(m.link_opens), fmtN(m.installs)]))}
       ${stTable("Where fans share", "By app", ["App", "Share taps", "Link taps", "Installs"],
         (x.share_apps || []).map(a => [esc(APP_NAMES[a.app] || a.app), fmtN(a.taps), fmtN(a.link_opens), fmtN(a.installs)]))}
       ${stTable("Which stats get shared", "The stat on the Last 5 card. A fan can tap share more than once", ["Stat", "Seen", "Share taps", "Taps per view"],
