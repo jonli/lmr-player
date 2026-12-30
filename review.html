@@ -30,6 +30,7 @@
   .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
   .help{color:var(--muted);font-size:13px;margin:0 0 14px;line-height:1.5}
   .stbar{margin:0 0 14px}
+  .stbar select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font:500 13px Inter,sans-serif}
   .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 18px}
   .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   .kpi b{display:block;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -243,6 +244,7 @@
       <button class="chip" data-days="7" aria-pressed="false">7 days</button>
       <button class="chip" data-days="28" aria-pressed="true">28 days</button>
       <button class="chip" data-days="90" aria-pressed="false">90 days</button>
+      <select id="stTeam" aria-label="Team"><option value="">All teams</option></select>
       <button class="chip" id="stRefresh">Refresh</button>
     </div>
     <div class="status" id="stStatus"></div>
@@ -677,12 +679,17 @@ document.querySelectorAll("[data-days],[data-hours]").forEach(b => b.addEventLis
   loadStats();
 }));
 $("#stRefresh").addEventListener("click", () => loadStats());
+$("#stTeam").addEventListener("change", () => loadStats());
 
 async function loadStats(){
   setStStatus("Loading stats…");
   try {
-    const j = await rpc("stats_admin", statHours ? { p_hours: statHours } : { p_days: statDays });
-    statsLoaded = true; setStStatus(""); renderStats(j);
+    const range = statHours ? { p_hours: statHours } : { p_days: statDays };
+    const club = Number($("#stTeam").value) || null;
+    const [j, team] = await Promise.all([club ? null : rpc("stats_admin", range), rpc("stats_team", Object.assign({ p_club: club }, range))]);
+    if (club !== (Number($("#stTeam").value) || null)) return;  // the team changed while loading
+    statsLoaded = true; setStStatus(""); fillTeams(team.teams || [], club);
+    club ? renderTeam(team) : renderStats(j);
   } catch(e){
     if (e.pin) { store.set("lmr_review_pin", null); return showPin(e.message); }
     setStStatus("Couldn't load stats: " + e.message, true);
@@ -702,6 +709,26 @@ function hBars(title, sub, items){
   const max = Math.max(1, ...items.map(i => i.n));
   return `<div class="stcard"><h3>${title}</h3><p class="sub">${sub}</p>${items.map(i =>
     `<div class="hrow"><span class="nm" title="${esc(i.name)}">${esc(i.name)}</span><span class="tr"><i style="width:${i.n / max * 100}%"></i></span><span class="n">${fmtN(i.n)}</span></div>`).join("")}</div>`;
+}
+
+function fillTeams(teams, club){
+  $("#stTeam").innerHTML = `<option value="">All teams</option>` + teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
+  $("#stTeam").value = club || "";
+}
+
+// One team only: counts for feeds of the selected team, never its opponent.
+function renderTeam(j){
+  const depth = (j.depth || []).map(d => ({ name: d.card >= 10 ? "Card 10+" : "Card " + d.card, n: d.views }));
+  const name = esc($("#stTeam").selectedOptions[0].textContent);
+  $("#stBody").innerHTML = `
+    <div class="kpis">
+      ${kpi(j.views, name + " feeds opened")}${kpi(j.picked, "New fans who picked " + name)}${kpi(j.cards, "Match cards viewed")}
+      ${kpi(j.caught_up, "Reached the end of the feed")}${kpi(j.summary_views, "Last 5 card views")}${kpi(j.share_taps, "Share taps")}
+    </div>
+    <div class="stgrid">
+      ${j.hours ? "" : barChart(j.daily || [], "views", name + " feeds opened per day")}
+      ${hBars("How far " + name + " fans swipe", "Views of each match card (1 = the latest meeting)", depth)}
+    </div>`;
 }
 
 function renderStats(j){
@@ -728,7 +755,7 @@ function renderStats(j){
       ${barChart(daily, "opens", "App opens per day")}
       ${barChart(daily, "new", "New installs per day")}
       ${barChart(daily, "taps", "Ad taps per day")}`}
-      ${hBars("Most viewed teams", "Feeds opened per team; first-open picks count too", (j.teams || []).map(x => ({ name: x.name, n: x.views })))}
+      ${hBars("Most viewed teams", "Feeds opened per team", (j.teams || []).map(x => ({ name: x.name, n: x.views })))}
       ${hBars("How far fans swipe", "Views of each match card (1 = the latest meeting). A big drop shows where fans stop", depth)}
       <div class="stcard"><h3>Ad taps by offer</h3><p class="sub">In this period, and all time</p>
         ${offers.length ? `<table class="sttable"><tr><th>Offer</th><th>Place</th><th class="n">Taps</th><th class="n">All time</th></tr>
